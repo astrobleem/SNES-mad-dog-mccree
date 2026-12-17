@@ -1,0 +1,13 @@
+.include "src/cp_ui_data.h"
+
+.section "Mad Dog McCree OBJ assets" superfree
+cp.ui.tiles:
+  .incbin "build/cp-ui/tiles.bin"
+cp.ui.tiles.end:
+cp.ui.colors:
+  .incbin "build/cp-ui/palette.bin"
+cp.ui.colors.end:
+cp.ui.oam:
+  .incbin "build/cp-ui/oam.bin"
+cp.ui.oam.end:
+.ends

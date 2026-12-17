@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.tbl binary
+tools/wla-dx-9.5-svn/wla-65816 binary
+tools/wla-dx-9.5-svn/wla-spc700 binary
+tools/wla-dx-9.5-svn/wlalink/wlalink binary

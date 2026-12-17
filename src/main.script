@@ -1,0 +1,698 @@
+  SCRIPT main
+.ACCU 16
+.INDEX 16
+  .def cpMsu hashPtr.1
+  .def cpSpc hashPtr.2
+
+  NEW Spc.CLS.PTR cpSpc
+  lda #0
+  CALL Spc.SpcIssueSamplePackUpload.MTD cpSpc
+  NEW Brightness.CLS.PTR objBrightness
+  lda #BRIGHTNESS.NONE
+  CALL Brightness.set.MTD objBrightness
+  NEW Msu1.CLS.PTR cpMsu
+  jsr cp.ui.init
+  ; Give the HUD atlas its own upload before scheduling the first picture.
+  stz.w cpState
+  jsr SavePC
+  rep #$31
+  lda.w cpState
+  bne +
+  inc.w cpState
+  rts
++ jsr md.opening
+  lda #1
+  jsr GLOBAL.checkFrameReachedSavePc
+  lda #BRIGHTNESS.FULL
+  CALL Brightness.set.MTD objBrightness
+
+  jsr SavePC
+  rep #$31
+  jsr cp.tick
+  jsr cp.ui.draw
+  rts
+
+md.opening:
+  jsr md.reset
+  lda #11
+  sta.w cpState
+  lda.l cpData
+  sta.w cpIndex
+  jmp cp.show
+
+cp.title:
+  jsr md.reset
+  lda #0
+  jmp cp.show
+
+md.reset:
+  ldx #cpEndVars-cpBegin-2
+- stz.w cpBegin,x
+  dex
+  dex
+  bpl -
+  lda #3
+  sta.w cpLives
+  lda #6
+  sta.w cpAmmo
+  lda #7
+  sta.w cpContinues
+  rts
+
+cp.show:
+  stz.w cpMovie
+  stz.w mdAuto
+  stz.w cpActive
+  stz.w cpHit
+  stz.w cpPaused
+  stz.w cpClock
+  CALL Msu1.playVideo.MTD cpMsu
+  rts
+
+; The player publishes the number of completed pictures. Record times are
+; zero-based and inclusive. Never carry a click through a chapter load.
+cp.tick:
+  lda.w cpFlash
+  beq +
+  dec.w cpFlash
+  bne +
+  stz.w cpFeedback
++ lda.w GLOBAL.currentFrame
+  bne +
+  rts
++ dec a
+  sta.w cpClock
+  lda.w inputDevice.trigger
+  sta.w cpButtons
+  lda.w cpState
+  asl a
+  tax
+  jmp (cp.states,x)
+cp.states:
+  .dw cp.home,cp.level,cp.select,cp.play,cp.failed,cp.continue
+  .dw cp.dismiss,cp.dismiss,cp.dismiss,cp.dismiss,cp.dismiss,md.attract
+
+cp.dismiss:
+  lda.w cpButtons
+  bit #JOY_BUTTON_A | JOY_BUTTON_B | JOY_BUTTON_START
+  beq +
+  jmp cp.title
++ rts
+
+md.attract:
+  lda.w cpButtons
+  bit #JOY_BUTTON_A | JOY_BUTTON_START | JOY_BUTTON_B
+  bne md.endAttract
+  CALL Msu1.isDone.MTD cpMsu
+  bcc md.wait
+  lda.w cpIndex
+  cmp #32
+  beq md.endAttract
+  cmp #39
+  bcs md.endAttract
+  inc.w cpIndex
+  lda.w cpIndex
+  jmp cp.show
+md.endAttract:
+  jmp cp.title
+md.wait:
+  rts
+
+cp.home:
+  lda.w pointerPixelX
+  cmp.w cpLeft
+  bne md.awake
+  lda.w pointerPixelY
+  cmp.w cpTop
+  bne md.awake
+  lda.w scopeCalibrating
+  bne md.awake
+  inc.w mdIdle
+  lda.w mdIdle
+  cmp #1500
+  bcc md.homeCheck
+  lda #11
+  sta.w cpState
+  lda #33
+  sta.w cpIndex
+  jmp cp.show
+md.awake:
+  lda.w pointerPixelX
+  sta.w cpLeft
+  lda.w pointerPixelY
+  sta.w cpTop
+  stz.w mdIdle
+md.homeCheck:
+  lda.w cpButtons
+  bit #JOY_BUTTON_START
+  bne cp.new
+  bit #JOY_BUTTON_A
+  beq cp.homeDone
+  lda.w pointerPixelY
+  cmp #108
+  bcc cp.homeDone
+  cmp #147
+  bcs cp.homeDone
+  jsr cp.card
+  bcc cp.homeDone
+  cmp #0
+  beq cp.new
+  cmp #1
+  bne +
+  sta.w cpTraining
+  sta.w cpDifficulty
+  lda.l cpData+4
+  jmp md.scene
++ lda #8
+  sta.w cpState
+  lda #5
+  jmp cp.show
+cp.new:
+  lda #1
+  sta.w cpState
+  jmp cp.show
+cp.homeDone:
+  rts
+
+; Three independently clickable cards, excluding gutters.
+cp.card:
+  lda.w pointerPixelX
+  sec
+  sbc #12
+  bcc cp.invalid
+  ldx #0
+- cmp #73
+  bcc cp.valid
+  sbc #80
+  bcc cp.invalid
+  inx
+  cpx #3
+  bcc -
+cp.invalid:
+  clc
+  rts
+cp.valid:
+  txa
+  sec
+  rts
+
+; Return 1 or 2 for the left and right options, 0 otherwise.
+cp.pick:
+  lda.w cpButtons
+  bit #JOY_BUTTON_A
+  beq cp.neither
+  lda.w pointerPixelY
+  cmp #64
+  bcc cp.neither
+  cmp #129
+  bcs cp.neither
+  lda.w pointerPixelX
+  cmp #12
+  bcc cp.neither
+  cmp #124
+  bcs +
+  lda #1
+  rts
++ cmp #132
+  bcc cp.neither
+  cmp #244
+  bcs cp.neither
+  lda #2
+  rts
+cp.neither:
+  lda #0
+  rts
+
+cp.level:
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  beq +
+  jmp cp.title
++ jsr cp.pick
+  beq +
+  sta.w cpDifficulty
+  lda.l cpData+2
+  jmp md.scene
++ rts
+
+; Four locations. The DOS photographs use quadrants in a different order
+; than the illustrated Assist cards. Each route sets a common mask bit.
+cp.board:
+  lda #6
+  sta.w cpAmmo
+  lda.w cpCleared
+  cmp #15
+  bne +
+  lda.l cpData+6
+  jmp md.scene
++ lda #2
+  sta.w cpState
+  cmp.w cpDifficulty
+  beq md.photo
+  lda.w cpCleared
+  clc
+  adc #16
+  jmp cp.show
+md.photo:
+  lda.w cpCleared
+  asl a
+  tax
+  lda.l cpData+16,x
+  jmp cp.show
+md.bits:
+  .dw 1,2,4,8
+md.quadrants:
+  .dw 6,2,4,0
+cp.select:
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  beq +
+  jmp cp.title
++ bit #JOY_BUTTON_A
+  beq md.noCard
+  lda.w cpDifficulty
+  cmp #2
+  beq md.photoPick
+  lda.w pointerPixelY
+  cmp #43
+  bcc md.noCard
+  cmp #129
+  bcs md.noCard
+  lda.w pointerPixelX
+  sec
+  sbc #11
+  bcc md.noCard
+  ldx #0
+- cmp #55
+  bcc md.picked
+  sbc #60
+  bcc md.noCard
+  inx
+  inx
+  cpx #8
+  bcc -
+md.noCard:
+  rts
+md.photoPick:
+  ldx #0
+  lda.w pointerPixelY
+  cmp #80
+  bcc +
+  ldx #4
++ lda.w pointerPixelX
+  cmp #128
+  bcc +
+  inx
+  inx
++ lda.l md.quadrants,x
+  tax
+md.picked:
+  lda.l md.bits,x
+  bit.w cpCleared
+  beq +
+  lda #5
+  jmp cp.message
++ lda.l cpData+8,x
+  jmp md.scene
+
+; Sentinel values in the scene program are outside the MM chapter range.
+md.branch:
+  cmp #32
+  bcs md.scene
+  cmp #1
+  bne +
+  jmp cp.board
++ cmp #2
+  bne +
+  jmp cp.miss
++ cmp #3
+  bne +
+  lda #7
+  sta.w cpState
+  lda #4
+  jmp cp.show
++ cmp #4
+  bne +
+  lda #10
+  sta.w cpState
+  lda #6
+  jmp cp.show
++ jmp cp.title
+
+; Each chapter has eight words: timeout, retry, optional hold frame and
+; duration, town progress, skippable, first and past-the-end zone offsets.
+md.scene:
+  sta.w cpIndex
+  asl a
+  asl a
+  asl a
+  asl a
+  tax
+  stx.w cpRow
+  lda.l cpData,x
+  sta.w mdNext
+  ; PICSALOON has a different office sequence after visiting the saloon.
+  lda.w cpCleared
+  bit #2
+  beq +
+  lda.w cpIndex
+  cmp.l cpData+48
+  bne +
+  lda.l cpData+50
+  sta.w mdNext
++ lda.l cpData+2,x
+  sta.w mdRetry
+  lda.l cpData+4,x
+  sta.w mdHold
+  lda.l cpData+6,x
+  sta.w mdDelay
+  lda.l cpData+10,x
+  sta.w mdFlags
+  lda.l cpData+12,x
+  sta.w mdZones
+  lda.l cpData+14,x
+  sta.w mdLimit
+  stz.w mdBonus
+  lda #3
+  sta.w cpState
+  lda.w cpIndex
+  jmp cp.show
+
+cp.play:
+  lda.w cpButtons
+  bit #JOY_BUTTON_START
+  beq md.checkPause
+  lda.w cpPaused
+  beq md.pause
+  stz.w cpPaused
+  lda.w mdAuto
+  bne md.idle
+  CALL Msu1.resume.MTD cpMsu
+  rts
+md.pause:
+  inc.w cpPaused
+  lda.w mdAuto
+  bne md.idle
+  CALL Msu1.pause.MTD cpMsu
+  rts
+md.checkPause:
+  lda.w cpPaused
+  beq md.hold
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  beq md.idle
+  jmp cp.title
+md.idle:
+  rts
+
+; Scripted pauses hold the source picture and its PCM together. Manual
+; pause remains independent, including while the player studies a clue.
+md.hold:
+  lda.w mdAuto
+  beq md.testHold
+  dec.w mdAuto
+  bne md.buttons
+  CALL Msu1.resume.MTD cpMsu
+  bra md.buttons
+md.testHold:
+  lda.w cpClock
+  cmp.w mdHold
+  bcc md.buttons
+  lda #$ffff
+  sta.w mdHold
+  lda.w mdDelay
+  asl a
+  asl a
+  clc
+  adc.w mdDelay
+  ldx.w pointerTop
+  cpx #VIDEO.TOP.PAL
+  beq +
+  clc
+  adc.w mdDelay
++ sta.w mdAuto
+  CALL Msu1.pause.MTD cpMsu
+md.buttons:
+  stz.w cpActive
+  stz.w cpMovie
+  stz.w mdShot
+  lda #$ffff
+  sta.w mdGuide
+  sta.w mdPick
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  beq +
+  lda #6
+  sta.w cpAmmo
+  lda #2
+  jsr cp.sound
++ lda.w cpButtons
+  bit #JOY_BUTTON_A
+  beq md.scan
+  inc.w mdShot
+
+; Scan ALL linked rectangles, including multiple positions for a moving
+; subject and coexisting hazards. A click is charged once after the scan.
+md.scan:
+  ldx.w mdZones
+md.loop:
+  cpx.w mdLimit
+  bcc +
+  jmp md.resolve
++ lda.l cpData+2,x
+  cmp.w cpClock
+  bcs +
+  jmp md.next
++ lda.l cpData+14,x
+  bit.w mdBonus
+  beq +
+  jmp md.next
++ lda.l cpData+12,x
+  bit #1
+  bne md.testFirst
+  lda.l cpData,x
+  cmp.w mdGuide
+  bcs md.testFirst
+  sta.w mdGuide
+  stx.w mdFocus
+md.testFirst:
+  lda.w cpClock
+  cmp.l cpData,x
+  bcc md.next
+  lda.l cpData+12,x
+  bit #1
+  bne +
+  lda #1
+  sta.w cpActive
++ lda.w mdShot
+  beq md.next
+  jsr md.bounds
+  lda.w pointerPixelX
+  cmp.w cpLeft
+  bcc md.next
+  cmp.w cpRight
+  beq +
+  bcs md.next
++ lda.w pointerPixelY
+  cmp.w cpTop
+  bcc md.next
+  cmp.w cpBottom
+  beq +
+  bcs md.next
++ lda.l cpData+12,x
+  cmp #3
+  beq md.lowPriority
+  cmp #1
+  bne md.choose
+md.lowPriority:
+  lda.w mdPick
+  cmp #$ffff
+  bne md.next
+md.choose:
+  stx.w mdPick
+md.next:
+  txa
+  clc
+  adc #16
+  tax
+  jmp md.loop
+
+md.resolve:
+  lda.w mdGuide
+  cmp #$ffff
+  beq +
+  ldx.w mdFocus
+  jsr md.bounds
+  lda.l cpData,x
+  sta.w cpFirst
+  lda.l cpData+2,x
+  sta.w cpLast
+  inc.w cpMovie
++ lda.w mdShot
+  beq md.clock
+  ldx.w mdPick
+  cpx #$ffff
+  bne +
+  ; Allow the optional skull even during a skippable scene.
+  lda.w mdFlags
+  beq md.charge
+  jmp md.advance
++ lda.l cpData+12,x
+  cmp #2
+  beq md.hit
+md.charge:
+  lda.w cpAmmo
+  bne +
+  lda #3
+  jsr cp.sound
+  bra md.clock
++ dec.w cpAmmo
+  cpx #$ffff
+  bne md.hit
+  ; Missed shots can be corrected until the window closes.
+  lda #0
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  bra md.clock
+md.hit:
+  lda.l cpData+12,x
+  cmp #1
+  bne +
+  lda.l cpData+8,x
+  jmp md.branch
++ lda.l cpData+10,x
+  clc
+  adc.w cpScore
+  bcc +
+  lda #$ffff
++ sta.w cpScore
+  lda.l cpData+14,x
+  tsb.w mdBonus
+  lda #1
+  jsr cp.sound
+  ldx.w mdPick
+  lda.l cpData+12,x
+  cmp #3
+  beq md.clock
+  lda.l cpData+8,x
+  jmp md.branch
+md.clock:
+  lda.w mdAuto
+  bne +
+  CALL Msu1.isDone.MTD cpMsu
+  bcc +
+md.advance:
+  ldx.w cpRow
+  lda.l cpData+8,x
+  tsb.w cpCleared
+  lda.w mdNext
+  jmp md.branch
++ rts
+
+; All positions are native pixels, measured from the film's upper left.
+; Assist expands shootable subjects only. Never inflate bystander hazards.
+md.bounds:
+  lda.l cpData+4,x
+  and #255
+  sta.w cpLeft
+  lda.l cpData+5,x
+  and #255
+  sta.w cpRight
+  lda.l cpData+6,x
+  and #255
+  sta.w cpTop
+  lda.l cpData+7,x
+  and #255
+  sta.w cpBottom
+  lda.w cpDifficulty
+  cmp #1
+  bne md.exact
+  lda.l cpData+12,x
+  bne md.exact
+  lda.w cpLeft
+  sec
+  sbc #5
+  bcs +
+  lda #0
++ sta.w cpLeft
+  lda.w cpTop
+  sec
+  sbc #5
+  bcs +
+  lda #0
++ sta.w cpTop
+  lda.w cpRight
+  clc
+  adc #5
+  cmp #256
+  bcc +
+  lda #255
++ sta.w cpRight
+  lda.w cpBottom
+  clc
+  adc #5
+  cmp #160
+  bcc +
+  lda #159
++ sta.w cpBottom
+md.exact:
+  rts
+
+cp.miss:
+  lda.w cpTraining
+  bne +
+  dec.w cpLives
++ lda #4
+  sta.w cpState
+  jsr cp.sound
+  lda #8
+  jmp cp.show
+
+cp.sound:
+  jsr cp.message
+  lda.w cpFeedback
+  dec a
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  rts
+cp.message:
+  sta.w cpFeedback
+  lda #12
+  sta.w cpFlash
+  rts
+
+cp.failed:
+  CALL Msu1.isDone.MTD cpMsu
+  bcc cp.hold
+  lda.w cpLives
+  bne cp.retry
+  lda.w cpContinues
+  beq cp.gameOver
+  lda #5
+  sta.w cpState
+  lda #2
+  jmp cp.show
+
+cp.continue:
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  bne cp.gameOver
+  jsr cp.pick
+  beq cp.hold
+  cmp #2
+  beq cp.gameOver
+  dec.w cpContinues
+  lda #3
+  sta.w cpLives
+cp.retry:
+  lda #6
+  sta.w cpAmmo
+  lda.w mdRetry
+  jmp md.branch
+cp.hold:
+  rts
+cp.gameOver:
+  lda #6
+  sta.w cpState
+  lda #3
+  jmp cp.show
+
+.include "src/cp_ui.inc"

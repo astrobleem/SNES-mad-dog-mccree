@@ -1,0 +1,32 @@
+MAD DOG McCREE    |    Super Nintendo MSU-1    |    Playtest build
+
+Copy the entire MadDogMcCree folder to your FXPAK Pro / sd2snes SD card.
+Launch MadDogMcCree.sfc. In Snes9x, extract the folder before opening the ROM.
+Keep the .sfc, .msu and all 297 .pcm files together with their original names.
+Track numbers 9 through 15 are intentionally unused.
+
+Fire to skip the opening. Aim at PLAY and fire, or press Start.
+For a first run, shoot ASSIST on the left. Cyan corners warn of a target.
+Wait until the corners turn gold to shoot. ARCADE on the right uses
+the original town photographs and removes the aiming hints.
+PRACTICE on the title screen gives you six bottles and unlimited retries.
+
+CONTROLS
+  Gamepad         D-pad to aim. Hold Y for fine aim. A to select or fire.
+                  B to reload or go back. Start to pause or resume.
+  SNES Mouse      Either port. Left to fire, right to reload or go back.
+                  Press both buttons together to pause or resume.
+  Super Scope     Receiver in port 2, pad in port 1. Use a compatible CRT.
+                  Hold Select on the pad and shoot the center dot to calibrate.
+                  Cursor tracks aim. Trigger selects or fires. Shoot offscreen
+                  to reload or go back. Pause stops or resumes the movie.
+
+While paused, use the reload button to return to the title screen.
+Reload whenever you like. You get six rounds and three lives per credit.
+Avoid civilians. Clear all four town locations in any order.
+Listen to the clues. Some choices matter later in the game.
+
+This SNES adaptation uses the supplied PC CD. It keeps the native 256 x 160
+movies at 10 fps. Some encounters use fixed sequences in place of the DOS
+random choices, and short aiming windows have been extended. Both modes
+have been played to victory in Snes9x. Real console testing is still pending.
