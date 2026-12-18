@@ -1,7 +1,7 @@
 # Mad Dog McCree for SNES MSU-1
 
 Play the American Laser Games PC CD adventure on an MSU-1 SNES using
-a gamepad, SNES Mouse or Super Scope. This port builds on
+a gamepad, SNES Mouse, Super Scope or Konami Justifier. This port builds on
 [SNES VideoPlayer](https://github.com/astrobleem/SNES-VideoPlayer)
 and [SNES Crime Patrol](https://github.com/astrobleem/SNES-CrimePatrol).
 
@@ -50,7 +50,14 @@ before switching discs. Keep `cache/` for fast rebuilds.
 Copy the `.sfc`, `.msu` and all 297 `.pcm` files from `distribution/`
 into one folder on your SD card. Open `MadDogMcCree.sfc` on an MSU-1
 cartridge or in Snes9x. Keep the filenames unchanged. See
-[PLAY.txt](PLAY.txt) for controls and Super Scope calibration.
+[PLAY.txt](PLAY.txt) for all controls and light gun calibration.
+
+For a Justifier, connect the blue gun to port 2 and a pad to port 1.
+Open Controls on a CRT, hold pad Select and shoot the center mark.
+Aim tracks automatically. Fire offscreen to reload or go back. Gun Start
+pauses and resumes. Only the blue gun controls this single-player game.
+In Snes9x select Justifier for port 2 and keep the offscreen input held
+until the reload registers.
 
 ## Test
 
@@ -62,6 +69,7 @@ a separate Snes9x libretro core and uses `distribution/campaign.json`.
 make test
 python3 tools/check_assets.py "Mad Dog McCree (USA).zip"
 python3 tools/check_game.py /path/to/snes9x_libretro.so
+python3 tools/check_game.py /path/to/snes9x_libretro.so --only justifier
 ```
 
 The optional `tools/check_cp_input.py` and `tools/check_msu_runtime.py`
@@ -93,7 +101,7 @@ Two automated Snes9x playthroughs reached the ending with all three lives.
 Arcade used the office-first route and earned 8,300 points. Assist visited
 the saloon first and earned 8,500. Both were repeated with a PAL-region
 test ROM. The default build is NTSC. The emulator tests also exercise
-gamepad, mouse on both ports, Scope calibration and offscreen reload,
+gamepad, mouse on both ports, Scope and Justifier calibration, offscreen reload,
 practice, civilian hits, empty shots, continues and game over.
 
 The route tests check all 24 town orders. The asset checker verifies

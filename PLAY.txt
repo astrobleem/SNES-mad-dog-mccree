@@ -20,6 +20,13 @@ CONTROLS
                   Hold Select on the pad and shoot the center dot to calibrate.
                   Cursor tracks aim. Trigger selects or fires. Shoot offscreen
                   to reload or go back. Pause stops or resumes the movie.
+  Konami Justifier
+                  Blue gun in port 2, pad in port 1. Use a compatible CRT.
+                  Aim directly. Trigger selects or fires once per pull.
+                  Fire offscreen to reload or go back. Keep the gun offscreen
+                  until the reload registers. Gun Start pauses or resumes.
+                  In Controls, hold pad Select and shoot the center dot to
+                  calibrate. The pink second gun is ignored.
 
 While paused, use the reload button to return to the title screen.
 Reload whenever you like. You get six rounds and three lives per credit.

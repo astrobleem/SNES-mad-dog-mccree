@@ -320,19 +320,20 @@ def _choice(d, retry):
 
 
 def _controls(d):
-    _header(d, 'CONTROLS', 'START TO PAUSE OR RESUME')
+    _header(d, 'CONTROLS', 'START PAUSES    LIGHT GUN IN PORT 2')
     d.rectangle((0, 39, 255, 133), BARK)
     for y, label, line in (
         (42, 'PAD', 'D-PAD AIM  Y FINE A HIT B RELOAD'),
         (54, 'MOUSE', 'LEFT HIT RIGHT RELOAD BOTH PAUSE'),
-        (105, 'SCOPE', 'TRIGGER HIT   OFFSCREEN RELOAD'),
-        (117, '', 'CURSOR TRACK   PAUSE / RESUME')):
+        (101, 'GUNS', 'TRIGGER FIRE   OFFSCREEN RELOAD'),
+        (112, 'SCOPE', 'CURSOR TRACK   PAUSE / RESUME'),
+        (123, 'JUSTIFIER', 'AUTO TRACK   START PAUSES')):
         _text(d, 10, y, label, GOLD, center=False)
-        _text(d, 51, y, line, PAPER, center=False)
+        _text(d, 75 if label == 'JUSTIFIER' else 51, y, line, PAPER, center=False)
     d.rectangle((0, 65, 255, 97), INK)
     for y in (65, 97):
         d.line((0, y, 255, y), OCHRE)
-    _text(d, 57, 71, 'CALIBRATE SCOPE', GOLD)
+    _text(d, 57, 71, 'CALIBRATE GUN', GOLD)
     _text(d, 57, 83, 'HOLD PAD SELECT', PAPER)
     d.ellipse((114, 66, 142, 94), GOLD)
     _bullseye(d, 128, 80, 12)

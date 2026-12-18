@@ -23,11 +23,13 @@
   pointerNormX dw       ; 0..100 inclusive
   pointerNormY dw
   pointerTop dw         ; video row 0 in output scanlines
-  pointerDevice dw      ; last active control, pad=0 mouse=1 Scope=2
+  pointerDevice dw      ; last active control, pad=0 mouse=1 Scope=2 Justifier=3
   mouseDetected dw      ; mouse port 1 or 2, zero if absent
   scopeDetected dw      ; port 2 receiver signature
   scopeFired dw         ; current object tick contains a Scope click
-  scopeCalibrating dw   ; holding Select with the receiver connected
+  justifierDetected dw  ; valid 32-bit signature on port 2
+  justifierFired dw     ; current object tick contains a blue gun click
+  scopeCalibrating dw   ; holding Select with either light gun connected
 
   ; NMI state, consumed by core.input.consume before the object tick.
   GLOBAL.pendingTrigger dw
@@ -45,6 +47,9 @@
   mouseDeltaX dw
   mouseDeltaY dw
   mouseChord dw
+  gunDevice dw          ; port 2 gun, or 0 when disconnected
+  justifierReport dw    ; final byte of the 32-bit packet
+  ; The guns share the counter latch, calibration and pending shot state.
   scopeLastButtons dw
   scopeRepeat dw
   scopeTrack dw

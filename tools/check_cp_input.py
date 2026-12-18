@@ -29,7 +29,7 @@ def mouse(x=0, y=0, buttons=0):
 
 
 def packet(data):
-    if data > 0xffff:  # mouse
+    if data > 0xffff:  # mouse or Justifier
         return data
     return data << 16 | 0xffff
 
@@ -108,7 +108,7 @@ class InputBus:
         self.ports = packet(one), packet(two)
         self.strobes, self.beam = 0, beam
         self.call('core.nmi.play')
-        assert self.strobes == 1 and self.index in ([16, 16], [16, 0], [0, 16])
+        assert self.strobes == 1 and self.index in ([16, 16], [16, 0], [0, 16], [0, 0])
         assert self.ram[0x4201] & 0x80 and not self.ram[0x4200] & 1
         if consume:
             self.call('core.input.consume')
@@ -218,6 +218,83 @@ def check_scope(rom, pal):
     print(f"PASS {'PAL' if pal else 'NTSC'} Scope trigger, cursor, late latch, offscreen, pause, calibration and turbo")
 
 
+
+def check_justifier(rom, pal):
+    b = InputBus(rom, pal)
+    ident, blue, fire, start, pink = 0x000e5500, 8, 0x80, 0x20, 0x50
+
+    # Both halves of the signature and the three reserved bits must match.
+    for bad in (ident ^ 0x100, ident | 1, ident | 2, ident | 4, 0x000effff):
+        assert not b.tick(0, bad | blue | fire | start, (3, 7))
+        assert not b.word('justifierDetected') and b.index == [16, 0]
+    assert not b.tick(ident | fire, 0)
+    assert b.index == [16, 16] and not b.word('justifierDetected')
+    assert not b.tick(0, ident | pink, (209, 77))
+    assert b.word('justifierDetected') and not b.word('scopeDetected')
+    b.position(128, 80, 0)
+    assert not b.tick(0, ident | blue | pink, (255, 159))
+    b.position(255, 159, 3)
+    assert b.tick(0, ident | start) == START
+    assert not b.tick(0, ident | blue | start, (0, 0))
+    b.position(0, 0, 3)
+
+    # One-frame trigger on either phase. Ignore even a valid latch from
+    # before the trigger and any subsequent beam from the second gun.
+    assert not b.tick(0, ident | fire, (12, 13))
+    assert b.tick(0, ident | blue, (211, 83)) == A
+    assert b.word('justifierFired') and not b.word('scopeFired')
+    b.position(211, 83, 3)
+    assert not b.tick(0, ident)
+    assert not b.tick(0, ident | blue | fire, (211, 83))
+    assert not b.tick(0, ident | fire, (17, 23))
+    assert b.tick(0, ident | blue | fire, (28, 111)) == A
+    b.position(28, 111, 3)
+    for phase in (0, blue, 0, blue):
+        assert not b.tick(0, ident | phase | fire, (255, 3))
+        assert not b.word('justifierFired')
+    assert not b.tick(0, ident)
+
+    for off in (None, (10, -1), (10, 160), (-1, 60), (256, 60)):
+        assert not b.tick(0, ident | blue | fire, (210, 96))
+        assert not b.tick(0, ident, (70, 70))
+        assert b.tick(0, ident | blue, off) == B
+        assert not b.tick(0, ident)
+
+    # Select is sampled on the edge, even if released before the blue field.
+    assert b.tick(SELECT, ident | blue | fire, (12, 91)) == SELECT
+    assert b.word('scopeCalibrating')
+    assert not b.tick(0, ident)
+    assert not b.tick(0, ident | blue, (133, 77))
+    b.position(128, 80, 3)
+    assert b.tick(SELECT, ident | fire) == SELECT
+    assert not b.tick(0, ident | blue)  # calibration miss does not reload
+    b.tick(0, ident | fire, consume=False)
+    b.tick(0, ident | blue, (115, 30), consume=False)
+    b.tick(0, ident, consume=False)
+    assert b.tick(0, ident | blue, (213, 32)) == A
+    b.position(110, 33, 3)
+    assert not b.tick(0, ident)
+    b.position(208, 35, 3)
+
+    # A port 1 mouse and a port 2 gun can each need all 32 clocks.
+    assert b.tick(mouse(4, 1, M_LEFT), ident | blue, (17, 20)) == A
+    assert b.index == [0, 0]
+    b.position(212, 36, 1)
+    assert not b.tick(mouse(), ident)
+    assert b.tick(UP, ident | blue, (17, 20)) == UP
+    b.position(212, 33, 0)
+
+    # A changed peripheral cancels the queued shot and its calibration.
+    assert not b.tick(0, ident | fire)
+    assert not b.tick(0, SCOPE | CURSOR, (90, 70))
+    b.position(90, 70, 2)
+    assert b.word('scopeDetected') and not b.word('justifierDetected')
+    assert not b.tick(0, SCOPE | FIRE)
+    assert not b.tick(0, ident | blue, (75, 39))
+    b.position(75, 39, 3)
+    print(f"PASS {'PAL' if pal else 'NTSC'} Justifier signature, aim, trigger phases, reload, Start, calibration, coexistence")
+
+
 if __name__ == '__main__':
     rom = Path(sys.argv[1] if len(sys.argv) > 1 else 'build/MadDogMcCree.sfc')
     check_pad(rom)
@@ -225,3 +302,4 @@ if __name__ == '__main__':
         check_mouse(rom, port)
     for pal in (False, True):
         check_scope(rom, pal)
+        check_justifier(rom, pal)

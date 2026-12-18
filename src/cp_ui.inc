@@ -130,14 +130,14 @@ cp.ui.status:
   ldx.w pointerDevice
   lda.w scopeCalibrating
   beq +
-    ldx #9
+    ldx #10
     bra cp.ui.gotStatus
 + lda.w cpFlash
   beq +
     lda.w cpFeedback
     beq +
     clc
-    adc #2
+    adc #3
     rep #$20
     and #$ff
     tax
@@ -148,10 +148,10 @@ cp.ui.status:
   bne cp.ui.gotStatus
   lda.w cpAmmo
   bne cp.ui.gotStatus
-  ldx #5
+  ldx #6
 cp.ui.gotStatus:
   lda.l cp.ui.flags,x
-  cpx #3
+  cpx #4
   bcs +
     ldy.w cpActive
     beq +
@@ -169,10 +169,11 @@ cp.ui.gotStatus:
     bcc -
   rts
 cp.ui.labels:
-  .db CPUI.PAD, CPUI.MOUSE, CPUI.SCOPE
+  .db CPUI.PAD, CPUI.MOUSE, CPUI.SCOPE, CPUI.JUSTIFIER
   .db CPUI.HIT, CPUI.RELOAD, CPUI.EMPTY, CPUI.MISS, CPUI.CLEAR, CPUI.HIT, CPUI.AIM
 cp.ui.flags:
-  .db $30, $30, $30, $32, $30, $36, $36, $32, $32, $34
+  .db $30, $30, $30, $30
+  .db $32, $30, $36, $36, $32, $32, $34
 
 ; The center pip is at (7,7) in the 16x16 sprite. Pick the negative-X
 ; alias at the left edge instead of clamping the sprite away from the aim.

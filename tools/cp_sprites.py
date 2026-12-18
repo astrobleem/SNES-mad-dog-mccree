@@ -23,6 +23,7 @@ GLYPHS = {
     '8': (14, 17, 17, 14, 17, 17, 14), '9': (14, 17, 17, 15, 1, 1, 14),
     'A': (14, 17, 17, 31, 17, 17, 17), 'C': (15, 16, 16, 16, 16, 16, 15),
     'D': (30, 17, 17, 17, 17, 17, 30), 'E': (31, 16, 16, 30, 16, 16, 31),
+    'F': (30, 16, 16, 28, 16, 16, 16), 'J': (7, 2, 2, 2, 2, 18, 12),
     'H': (17, 17, 17, 31, 17, 17, 17), 'I': (14, 4, 4, 4, 4, 4, 14),
     'L': (16, 16, 16, 16, 16, 16, 31), 'M': (17, 27, 21, 21, 17, 17, 17),
     'N': (17, 25, 25, 21, 19, 19, 17), 'V': (17, 17, 17, 17, 17, 10, 4),
@@ -33,14 +34,16 @@ GLYPHS = {
 }
 
 
-def lettering(word, width, color, background=0):
+def lettering(word, width, color, background=0, positions=None):
     pixels = [[background] * width for _ in range(8)]
-    left = (width - (6 * len(word) - 1)) // 2
-    for i, letter in enumerate(word):
+    if positions is None:
+        left = (width - (6 * len(word) - 1)) // 2
+        positions = range(left, left + 6 * len(word), 6)
+    for left, letter in zip(positions, word):
         for y, row in enumerate(GLYPHS[letter]):
             for x in range(5):
                 if row & (16 >> x):
-                    pixels[y][left + i * 6 + x] = color
+                    pixels[y][left + x] = color
     return pixels
 
 
@@ -130,6 +133,8 @@ def build(folder):
         ('EMPTY', 11), ('MISS', 11), ('CLEAR', 13), ('AIM', 9),
     ):
         add(name, lettering(name, 48, color))
+    # Tighten the two narrow I's and the F to fit all nine letters in six tiles.
+    add('JUSTIFIER', lettering('JUSTIFIER', 48, 7, positions=(0, 6, 12, 18, 23, 28, 32, 37, 43)))
     paused = lettering('PAUSED', 64, 9, 1)
     for row in paused:
         row[1] = row[2] = row[-2] = row[-3] = 9

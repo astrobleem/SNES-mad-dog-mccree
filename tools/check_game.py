@@ -17,11 +17,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# libretro.h IDs. Snes9x registers Super Scope as subclass 1 of device 4.
-PAD, MOUSE, LIGHTGUN, SCOPE = 1, 2, 4, 0x104
+# libretro.h IDs. Snes9x registers Scope and Justifier as lightgun subclasses 1 and 2.
+PAD, MOUSE, LIGHTGUN, SCOPE, JUSTIFIER = 1, 2, 4, 0x104, 0x204
 B, Y, SELECT, START, UP, DOWN, LEFT, RIGHT, A = range(9)
 M_LEFT, M_RIGHT = 2, 3
 FIRE, CURSOR, PAUSE, OFFSCREEN = 2, 3, 6, 15
+GUN_START = PAUSE  # Lightgun Start is the Scope's Pause button.
 SYSTEM_RAM = 2
 TITLE, LEVEL, TOWN, PLAY, MISS, CONTINUE, OVER, WIN, HELP, UNUSED, TRAINED, INTRO = range(12)
 
@@ -51,6 +52,7 @@ class Console:
         self.frame = None
         self.peak = 0
         self.buttons = {}
+        self.aim = (128, 80)
         self.callbacks = []
         core = self.core = c.CDLL(str(core_path.resolve()))
         ptr, ui, size = c.c_void_p, c.c_uint, c.c_size_t
@@ -63,7 +65,7 @@ class Console:
         def environment(cmd, data):
             if cmd == 15 and data:  # RETRO_ENVIRONMENT_GET_VARIABLE
                 option = (c.c_char_p * 2).from_address(data)
-                if option[0] == b'snes9x_superscope_crosshair':
+                if option[0] in (b'snes9x_superscope_crosshair', b'snes9x_justifier1_crosshair'):
                     # Compare the actual game reticle without the host overlay.
                     option[1] = b'0'
                     return True
@@ -136,7 +138,7 @@ class Console:
             details = ' '.join(f'{k}={self.word(k)}' for k in fields if k in self.symbols)
             raise AssertionError(f'Tick {self.tick_count} on ports {self.ports}: {message}\n{details}')
 
-    def tick(self, *, pad=(), mouse=(), delta=(0, 0), scope=(), aim=(128, 80)):
+    def tick(self, *, pad=(), mouse=(), delta=(0, 0), scope=(), justifier=(), aim=None):
         self.buttons.clear()
         for p, device in enumerate(self.ports):
             if device == PAD:
@@ -144,12 +146,16 @@ class Console:
             elif device == MOUSE:
                 self.buttons[p, MOUSE, 0], self.buttons[p, MOUSE, 1] = delta
                 self.buttons.update({(p, MOUSE, button): 1 for button in mouse})
-            elif device == SCOPE:
+            elif device in (SCOPE, JUSTIFIER):
+                # The Justifier samples the beam between button presses too.
+                if aim is not None:
+                    self.aim = aim
+                buttons = scope if device == SCOPE else justifier
                 # Send the centre of each pixel in libretro's full-screen coordinates.
                 top = self.word('pointerTop')
-                self.buttons[p, LIGHTGUN, 13] = int((aim[0] + 0.5) * 65535 / 256) - 32767
-                self.buttons[p, LIGHTGUN, 14] = int((aim[1] + top + 0.5) * 65535 / self.height) - 32767
-                self.buttons.update({(p, LIGHTGUN, button): 1 for button in scope})
+                self.buttons[p, LIGHTGUN, 13] = int((self.aim[0] + 0.5) * 65535 / 256) - 32767
+                self.buttons[p, LIGHTGUN, 14] = int((self.aim[1] + top + 0.5) * 65535 / self.height) - 32767
+                self.buttons.update({(p, LIGHTGUN, button): 1 for button in buttons})
         self.core.retro_run()
         self.tick_count += 1
 
@@ -391,6 +397,63 @@ def check_scope(g):
     g.wait(cpAmmo=6, cpScore=100)
 
 
+def check_justifier(g):
+    g.wait(justifierDetected=1, scopeDetected=0)
+    g.title(justifier=(GUN_START,))
+    # Only the blue gun is connected. Tracking must work with no trigger.
+    for x, y in ((0, 0), (255, 159), (219, 108), (38, 51)):
+        g.tick(aim=(x, y))
+        g.idle(5)
+        g.wait(pointerDevice=3, pointerPixelX=x, pointerPixelY=y, cpState=TITLE, limit=4)
+        g.check_reticle()
+
+    # Moving off-screen from Play and firing in the same frame must not select it.
+    # Eleven frames per attempt exercise both phases of the gun selection.
+    g.tick(aim=(48, 126))
+    for _ in range(2):
+        g.idle(5)
+        g.require(g.position() == (48, 126), 'Expected to be aiming at Play')
+        g.tick(justifier=(OFFSCREEN, FIRE))
+        for _ in range(5):
+            g.tick(justifier=(OFFSCREEN,))
+        g.require(g.word('cpState') == TITLE, 'Off-screen trigger clicked the last target')
+
+    for _ in range(3):
+        g.tick(pad=(SELECT,))
+    g.require(g.word('scopeCalibrating'), 'Select did not arm Justifier calibration')
+    g.tap(pad=(SELECT,), justifier=(FIRE,), aim=(130, 77))
+    g.wait(cpState=TITLE, scopeOffsetX=0xfffe, scopeOffsetY=3,
+           pointerPixelX=128, pointerPixelY=80, scopeCalibrating=0, limit=12)
+    for x, y, state in ((48, 126, LEVEL), (60, 90, PLAY)):
+        # A tap at a new position must never reuse the previous beam.
+        g.tap(justifier=(FIRE,), aim=(x + 2, y - 3))
+        g.wait(cpState=state, pointerPixelX=x, pointerPixelY=y, limit=24)
+    g.scene('scene24')
+    g.wait(cpDifficulty=1)
+    for _ in range(8):
+        g.tick(justifier=(GUN_START,))
+    g.idle()
+    g.wait(cpPaused=1, limit=6)
+    g.tap(justifier=(GUN_START,))
+    g.wait(cpPaused=0, limit=6)
+
+    scene = g.scene('scene24a')
+    zone = next(z for z in scene['zones'] if z['dest'] == 'scene25')
+    x, y = center(zone)
+    g.tick(aim=(x + 2, y - 3))
+    g.wait(cpClock=zone['first'], limit=1600)
+    # Holding the trigger through several blue/pink selections spends one round.
+    for _ in range(12):
+        g.tick(justifier=(FIRE,))
+    g.idle()
+    g.scene('scene25', limit=100)
+    g.wait(cpScore=100, cpAmmo=5, pointerDevice=3, pointerPixelX=x, pointerPixelY=y, limit=8)
+    g.tick(justifier=(OFFSCREEN, FIRE))
+    for _ in range(5):
+        g.tick(justifier=(OFFSCREEN,))
+    g.wait(cpAmmo=6, cpScore=100, cpLives=3, limit=8)
+
+
 def check_retries(g):
     """Exercise nonlethal misses, empty shots, timeouts and town retries."""
     g.title(mouse=(M_LEFT,))
@@ -592,6 +655,7 @@ TESTS = {
     'pad': ((PAD, 0), check_pad),
     'mouse': ((PAD, MOUSE), check_mouse),
     'scope': ((PAD, SCOPE), check_scope),
+    'justifier': ((PAD, JUSTIFIER), check_justifier),
     'practice': ((MOUSE, 0), check_practice),
     'retries': ((PAD, MOUSE), check_retries),
     'campaign': ((MOUSE, 0), check_campaign),

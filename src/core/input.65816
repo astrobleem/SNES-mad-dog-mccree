@@ -123,6 +123,7 @@ core.input.consume:
   lda.w inputDevice.old
   sta.w inputDevice.press
   stz.w scopeFired
+  stz.w justifierFired
   lda.w GLOBAL.pendingTrigger
   trb.w GLOBAL.pendingTrigger
   sta.w inputDevice.trigger
@@ -134,8 +135,12 @@ core.input.consume:
     sta.w pointerPixelY
     lda.w clickDevice
     cmp #2
-    bne _publishPointer
+    bne +
       inc.w scopeFired
+      bra _publishPointer
++   cmp #3
+    bne _publishPointer
+      inc.w justifierFired
     bra _publishPointer
 _livePosition:
   lda.w livePointerX
@@ -156,8 +161,8 @@ _publishPointer:
   rts
 
 ; MSU DMA can span the time of the automatic controller read. Use one
-; manual latch for both ports after DMA, including the extra mouse bits.
-; A second latch would consume the Scope's pulse or lose mouse movement.
+; manual latch for both ports after DMA, including the extra serial bits.
+; Another latch would flip the Justifier field or lose Scope/mouse data.
 core.input.refresh:
   php
   rep #$31
@@ -200,7 +205,7 @@ core.input.refresh:
   jsr _checkPort
   jsr _movePad
   jsr _readMouse
-  jsr _readScope
+  jsr _readGun
 
   ; Collect edges during slow object ticks without releasing held buttons.
   lda.w inputDevice.old
@@ -360,9 +365,9 @@ _mouseFound:
 _mouseDone:
   rts
 
-; Read a sign/magnitude byte, preserving enough time between clocks for
-; both original and optical mice. Negative zero is zero.
-_mouseByte:
+; Read eight more bits from port X without another strobe. Preserve
+; enough time between clocks for both original and optical mice.
+_serialByte:
   sep #$20
   ldy #8
   lda #0
@@ -375,39 +380,126 @@ _mouseByte:
   bne -
   rep #$20
   and #$ff
+  rts
+
+_mouseByte:
+  jsr _serialByte
+  ; Mouse motion uses sign/magnitude. Negative zero is zero.
   bit #$80
   beq +
     eor #$ff7f
     inc a
 + rts
 
-; Read the external counter latch only once per refresh. STAT78 also resets
-; the two low/high read toggles. Ignore unrelated latches and noisy reports.
-_readScope:
+; Port 2 only. See https://snes.nesdev.org/wiki/Konami_Justifier
+; 000E 55xx, MSB first. The high five bits of xx carry buttons and field.
+_readGun:
   stz.w scopeDetected
+  stz.w justifierDetected
   stz.w scopeCalibrating
+  lda.w portTwo
+  cmp #$000e
+  bne _checkScope
+    ldx #1
+    jsr _serialByte
+    sta.w justifierReport
+    jsr _serialByte
+    bit #$07
+    bne _noGun
+    ldx.w justifierReport
+    cpx #$55
+    bne _noGun
+    sta.w justifierReport
+    inc.w justifierDetected
+    lda #3
+    bra _gunFound
+_checkScope:
+  and #$0cff
+  cmp #$00ff
+  bne _noGun
+    inc.w scopeDetected
+    lda #2
+    bra _gunFound
+_noGun:
+  lda #0
+_gunFound:
+  cmp.w gunDevice
+  beq +
+    sta.w gunDevice
+    stz.w scopeLastButtons
+    stz.w scopePending
+    stz.w scopeTrack
+    stz.w scopeRepeat
+    stz.w scopeOffsetX
+    stz.w scopeOffsetY
++ ; Read STAT78 exactly once, even on an invalid or inactive field. This
+  ; consumes the latch flag and resets both low/high counter read toggles.
   sep #$20
   lda.l STAT78
   and #STAT78_EXT_LATCH
   rep #$20
   and #$ff
   tay
-  lda.w portTwo
-  and #$0cff
-  cmp #$00ff
-  beq _scopeFound
-    stz.w scopeLastButtons
-    stz.w scopePending
-    stz.w scopeTrack
-    stz.w scopeRepeat
+  lda.w gunDevice
+  bne +
     rts
-_scopeFound:
-  inc.w scopeDetected
-  lda.w buttonsNow
++ lda.w buttonsNow
   bit #JOY_BUTTON_SELECT
   beq +
     inc.w scopeCalibrating
-+ lda.w portTwo
++ lda.w justifierDetected
+  beq _readScope
+
+  ; Trigger and Start are reported every field. Ignore the pink gun's
+  ; buttons. A held blue trigger fires once, including a tap between latches.
+  lda.w justifierReport
+  bit #$20
+  beq +
+    lda #JOY_BUTTON_START
+    tsb.w buttonsNow
++ lda.w justifierReport
+  and #$80
+  beq _saveJustifierTrigger
+  ldx.w scopeLastButtons
+  bne _saveJustifierTrigger
+    sta.w scopeLastButtons
+    lda #1
+    sta.w scopePending
+    lda.w scopeCalibrating
+    sta.w scopeCalibratePending
+    ; A beam already latched at the trigger edge may be from the previous
+    ; aim. Sample the next blue field, even if the trigger is released.
+    rts
+_saveJustifierTrigger:
+  sta.w scopeLastButtons
+  ; The strobe already changed the selection. Bit 3 SET means the field
+  ; just completed was blue. Only that field can resolve a pending shot.
+  lda.w justifierReport
+  bit #$08
+  bne +
+    rts
++ cpy #0
+  bne +
+    jmp _scopeOffscreen         ; no beam on blue, no cached hit
++ lda.w scopePending
+  bne _justifierAim
+  ; Do not overwrite a simultaneous port 1 pad or mouse action.
+  lda.w buttonsNow
+  bit #JOY_DIR_UP | JOY_DIR_DOWN | JOY_DIR_LEFT | JOY_DIR_RIGHT | JOY_BUTTON_A | JOY_BUTTON_B
+  bne _justifierIdle
+  lda.w mouseDetected
+  beq _justifierAim
+  lda.w mouseDeltaX
+  ora.w mouseDeltaY
+  ora.w mouseButtons
+  bne _justifierIdle
+_justifierAim:
+  jmp _gunBeam
+_justifierIdle:
+  rts
+
+_readScope:
+  lda.w portTwo
   bit #$0100                    ; receiver noise cancels any pending click
   beq +
     stz.w scopePending
@@ -464,7 +556,7 @@ _scopeOffscreen:
 _scopeReload:
   lda.w scopeCalibratePending
   bne _scopeIdle
-  lda #2
+  lda.w gunDevice
   sta.w livePointerDevice
   lda #JOY_BUTTON_B
   tsb.w buttonsNow
@@ -473,14 +565,16 @@ _scopeIdle:
 
 _scopeFresh:
   lda.w scopePending
-  bne +
+  bne _gunBeam
   lda.w scopeTrack
   beq _scopeIdle
     dec.w scopeTrack
     lda.w buttonsNow
     bit #JOY_BUTTON_A | JOY_BUTTON_B
     bne _scopeIdle
-+ sep #$20
+
+_gunBeam:
+  sep #$20
   lda.l OPHCT
   sta.w scopeBeamX
   lda.l OPHCT
@@ -542,7 +636,7 @@ _scopePosition:
   bcs _scopeOutside
   stx.w livePointerX
   sta.w livePointerY
-  lda #2
+  lda.w gunDevice
   sta.w livePointerDevice
   lda.w scopePending
   beq +
