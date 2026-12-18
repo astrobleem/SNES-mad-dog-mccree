@@ -18,7 +18,12 @@ OBJECTS := $(patsubst %.65816,build/%.o,$(SOURCE))
 HEADERS := $(shell find src -type f \( -name '*.h' -o -name '*.inc' -o -name '*.registers' -o -name '*.interface' -o -name '*.inheritance' -o -name '*.opcodes' \))
 ASSETS := build/cp-ui/stamp build/cp-resources.stamp build/md-records.bin $(SPCBIN)
 
-.PHONY: all clean game test
+# Only the audio object includes sound samples. Keep both versions distinct
+# so a public build can never use an object left by the local disc build.
+SPC_OBJECT := build/src/object/audio/spcinterface.o
+RELEASE_OBJECTS := $(subst $(SPC_OBJECT),build/release/spcinterface.o,$(OBJECTS))
+
+.PHONY: all clean game test release
 all: distribution/MadDogMcCree.sfc
 
 build/bin/wla-%: $(WLA)/wla-%
@@ -33,10 +38,28 @@ $(SPCBIN): $(SPCDIR)/apucode.spc700 $(wildcard $(SPCDIR)/*.tbl) $(ASSPC) $(LINK)
 	printf '%s\n' '[objects]' '$(@D)/apucode.spcobj' > $(@D)/link.lst
 	$(LINK) -sb $(@D)/link.lst $@
 
-build/cp-resources.stamp: tools/cp_resources.py tools/md_sounds.py tools/md_index.py
+build/cp-resources.stamp: tools/cp_resources.py
 	$(PYTHON) $<
-	$(PYTHON) tools/md_sounds.py "$$SOURCE_DISC" build/cp-sounds.bin
 	touch $@
+
+$(SPC_OBJECT): build/cp-sounds.bin
+
+build/cp-sounds.bin: tools/md_sounds.py tools/md_index.py
+	$(PYTHON) $< "$$SOURCE_DISC" $@
+
+build/release/sounds.bin: tools/md_sounds.py
+	$(PYTHON) $< $@
+
+build/release/spcinterface.o: src/object/audio/spcinterface.65816 build/release/sounds.bin $(HEADERS) $(ASSETS) $(AS65816)
+	$(AS65816) -o -DMD_RELEASE=1 $< $@
+
+release: build/release/MadDogMcCree.sfc
+	mkdir -p prebuilt
+	cp $< prebuilt/MadDogMcCree.sfc
+
+build/release/MadDogMcCree.sfc: $(RELEASE_OBJECTS) $(LINK) makefile
+	printf '%s\n' '[objects]' $(RELEASE_OBJECTS) > $(@D)/link.lst
+	$(LINK) -dsr $(@D)/link.lst $@
 
 build/cp-ui/stamp: tools/cp_sprites.py
 	mkdir -p $(@D)

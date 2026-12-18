@@ -18,7 +18,7 @@ __pycache__/
 *.8B
 *.LIB
 *.SCN
-/prebuilt/
+/prebuilt/*
 /media/
 /upload/
 /.maddog-*/
@@ -32,3 +32,4 @@ __pycache__/
 *.MM
 *.mm
 *.mp4
+!/prebuilt/MadDogMcCree.sfc

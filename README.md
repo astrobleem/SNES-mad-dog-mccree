@@ -5,10 +5,20 @@ a gamepad, SNES Mouse, Super Scope or Konami Justifier. This port builds on
 [SNES VideoPlayer](https://github.com/astrobleem/SNES-VideoPlayer)
 and [SNES Crime Patrol](https://github.com/astrobleem/SNES-CrimePatrol).
 
-**Bring your own Mad Dog McCree (USA) PC CD image.** The build reads
-the movie, sound and scene data from your copy. The repository contains
-the engine, converter and tests. It excludes the original game data,
-compiled ROM and converted media. Allow about 1.5 GB of free disk space.
+## Download the ROM
+
+[**Download MadDogMcCree.sfc**](https://github.com/astrobleem/SNES-mad-dog-mccree/raw/refs/heads/master/prebuilt/MadDogMcCree.sfc) · [GitHub releases](https://github.com/astrobleem/SNES-mad-dog-mccree/releases)
+
+**Already have the game converted?** Back up your old ROM and replace only
+`MadDogMcCree.sfc`. Leave `MadDogMcCree.msu` and all 297 numbered PCM
+tracks together in the same folder. The downloadable ROM adds Konami
+Justifier support and uses synthesized feedback sounds. Existing Controls
+screens may still show only the Super Scope.
+
+**First installation?** The ROM needs separately converted video and audio.
+Use your own Mad Dog McCree (USA) PC CD image and the steps below to build
+a matching set. Local game builds use the sound effects from your disc.
+Allow about 1.5 GB of free disk space.
 
 ## Build on Windows
 
@@ -44,6 +54,10 @@ To use a different path, pass `SOURCE_DISC="/path/to/your/disc.zip"`.
 The converter also accepts a single-track BIN, CUE, ISO or extracted PC
 CD directory. Set `WORKERS=2` to reduce memory use. Run `make clean`
 before switching discs. Keep `cache/` for fast rebuilds.
+
+To reproduce the downloadable ROM with synthesized effects, run
+`make -j4 release` with the same disc. It writes `prebuilt/MadDogMcCree.sfc`
+and leaves the media in `distribution/` unchanged.
 
 ## Play
 

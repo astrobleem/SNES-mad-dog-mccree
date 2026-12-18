@@ -1,4 +1,4 @@
-"""Build a four-voice SPC700 effects pack from the supplied DOS game disc."""
+"""Build the four SPC700 effects, either from a local PC disc or by synthesis."""
 
 from __future__ import annotations
 
@@ -88,9 +88,28 @@ def _effects(source):
     return ((sample('BLOW'), 88), (reload, 108), (click, 110), (sample('SKULL'), 84))
 
 
+def _synth_effects():
+    """Original 8 kHz feedback sounds for the downloadable ROM."""
+    def seconds(n):
+        return np.arange(n, dtype=np.float64) / 8000
+
+    # A short noise burst with a falling low note, then two mechanical
+    # clicks for a reload, one dry click for an empty cylinder, and a miss.
+    rng = np.random.RandomState(1851)
+    t = seconds(2560)
+    shot = rng.uniform(-1, 1, len(t)) * np.exp(-28 * t)
+    shot += 0.68 * np.sin(2 * np.pi * (162 * t - 185 * t**2)) * np.exp(-17 * t)
+    t = seconds(448)
+    click = (rng.uniform(-1, 1, len(t)) + np.sin(2 * np.pi * 1472 * t)) * np.exp(-105 * t)
+    reload = np.concatenate((click[::2] * 0.8, np.zeros(416), click))
+    t = seconds(2352)
+    miss = np.sin(2 * np.pi * (550 * t - 660 * t**2)) * np.exp(-9 * t)
+    return ((shot, 92), (reload, 100), (click, 104), (miss, 54))
+
+
 def write_fx(source, output_path):
     """Write the sample count, 16-byte SPC directory records and BRR payload."""
-    effects = _effects(source)
+    effects = _synth_effects() if source is None else _effects(source)
     record = struct.Struct('<HHBBHHB5x')
     header = bytearray([len(effects)])
     data = bytearray()
@@ -109,7 +128,7 @@ def write_fx(source, output_path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path)
+    parser.add_argument('source', type=Path, nargs='?', help='PC disc (omit to synthesize original sounds)')
     parser.add_argument('output_path', type=Path)
     args = parser.parse_args()
     write_fx(args.source, args.output_path)

@@ -94,12 +94,16 @@ PtPlayerSamplePackPointertable:
 	PTRLONG PtPlayerSamplePackPointertable SamplePack0
 .ends
 
-; Four feedback sounds from the DOS disc. Offsets are relative to
+; Four feedback sounds. Offsets are relative to
 ; the sample count byte, as expected by the SPC700 uploader.
 .Section "sample pack 0" superfree
 SamplePack0:
     .dw (SamplePack0End-SamplePack0)
-    .incbin "build/cp-sounds.bin"
+    .ifdef MD_RELEASE
+      .incbin "build/release/sounds.bin"
+    .else
+      .incbin "build/cp-sounds.bin"
+    .endif
 SamplePack0End:
 
 .ends
