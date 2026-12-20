@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   release:
-    if: github.repository == 'astrobleem/SNES-mad-dog-mccree' && github.event.before == '43966aaf8143f2e130684c674ea3b766f2f920d3'
+    if: github.repository == 'astrobleem/SNES-mad-dog-mccree' && github.event.before == 'f33e634cda3ac66e767e1931e64de9f24a5f0915'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,7 +17,8 @@ jobs:
           GH_REPO: astrobleem/SNES-mad-dog-mccree
         run: |
           set -euo pipefail
-          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/astrobleem/SNES-mad-dog-mccree/contents/prebuilt/MadDogMcCree.sfc?ref=43966aaf8143f2e130684c674ea3b766f2f920d3' > MadDogMcCree.sfc
+          git clone --quiet --depth 5 --no-checkout https://github.com/astrobleem/SNES-mad-dog-mccree.git source
+          git -C source show 43966aaf8143f2e130684c674ea3b766f2f920d3:prebuilt/MadDogMcCree.sfc > MadDogMcCree.sfc
           echo "6c713c3abb5b9df4781e9b09d9385a53f0db954e074857b7da7f6f1f8ed7a9ca  MadDogMcCree.sfc" | sha256sum --check
           cat > notes.md <<'NOTES'
           [**Download MadDogMcCree.sfc**](https://github.com/astrobleem/SNES-mad-dog-mccree/releases/download/v0.2/MadDogMcCree.sfc) (1 MiB)
