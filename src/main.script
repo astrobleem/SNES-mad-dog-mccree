@@ -119,24 +119,38 @@ md.wait:
   rts
 
 cp.home:
+  lda.w cpButtons
+  ora.w scopeCalibrating
+  bne at.awake
+  ; Guns continuously report beam positions, even on a stationary CRT.
+  lda.w pointerDevice
+  cmp #2
+  bcs at.count
   lda.w pointerPixelX
   cmp.w cpLeft
-  bne md.awake
+  bne at.awake
   lda.w pointerPixelY
   cmp.w cpTop
-  bne md.awake
-  lda.w scopeCalibrating
-  bne md.awake
+  bne at.awake
+at.count:
   inc.w mdIdle
+  lda.w pointerTop
+  cmp #VIDEO.TOP.PAL
+  beq at.pal
   lda.w mdIdle
   cmp #1500
+  bra at.time
+at.pal:
+  lda.w mdIdle
+  cmp #1250
+at.time:
   bcc md.homeCheck
   lda #11
   sta.w cpState
   lda #33
   sta.w cpIndex
   jmp cp.show
-md.awake:
+at.awake:
   lda.w pointerPixelX
   sta.w cpLeft
   lda.w pointerPixelY

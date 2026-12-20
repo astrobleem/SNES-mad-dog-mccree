@@ -139,3 +139,7 @@ Windows batch launcher has not been run on Windows.
 The inherited VideoPlayer license is in LICENSE-VideoPlayer. The bundled
 assembler has its own license under tools/wla-dx-9.5-svn. Those licenses
 do not cover the commercial game data.
+
+## Attract mode and Justifier tracking
+
+The existing attract reel now starts even when the gun reports small movements. Press Start, A or B to return to the title. Leave the title menu idle for about 25 seconds. The blue Justifier reticle holds steady for movement up to three pixels per axis. Shots and calibration use fresh beam coordinates.
