@@ -5,9 +5,14 @@ a gamepad, SNES Mouse, Super Scope or Konami Justifier. This port builds on
 [SNES VideoPlayer](https://github.com/astrobleem/SNES-VideoPlayer)
 and [SNES Crime Patrol](https://github.com/astrobleem/SNES-CrimePatrol).
 
-## Download the ROM
+## Download & play
 
-[**Download MadDogMcCree.sfc**](https://github.com/astrobleem/SNES-mad-dog-mccree/raw/refs/heads/master/prebuilt/MadDogMcCree.sfc) · [GitHub releases](https://github.com/astrobleem/SNES-mad-dog-mccree/releases)
+**First-time players need both downloads:**
+
+1. [**Download MadDogMcCree.sfc (ROM)**](https://github.com/astrobleem/SNES-mad-dog-mccree/releases/download/v0.2/MadDogMcCree.sfc)
+2. [**Download Mad Dog McCree Converter ZIP**](https://github.com/astrobleem/SNES-mad-dog-mccree/releases/download/converter-v0.1/MadDogMcCree-Converter.zip) to convert your own PC CD. No source checkout, WSL or assembler required.
+
+[ROM release notes](https://github.com/astrobleem/SNES-mad-dog-mccree/releases/tag/v0.2)
 
 **Already have the game converted?** Back up your old ROM and replace only
 `MadDogMcCree.sfc`. Leave `MadDogMcCree.msu` and all 297 numbered PCM
@@ -15,10 +20,24 @@ tracks together in the same folder. The downloadable ROM adds Konami
 Justifier support and uses synthesized feedback sounds. Existing Controls
 screens may still show only the Super Scope.
 
-**First installation?** The ROM needs separately converted video and audio.
-Use your own Mad Dog McCree (USA) PC CD image and the steps below to build
-a matching set. Local game builds use the sound effects from your disc.
-Allow about 1.5 GB of free disk space.
+## Convert the movies and play
+
+1. Extract the converter ZIP and put the downloaded ROM in its `prebuilt` folder.
+2. Install Python 3.10+ with pip/venv and FFmpeg with the MM demuxer and mmvideo decoder. On Windows, FFmpeg can be on PATH or `ffmpeg.exe` can sit beside the launcher. It uses NumPy and Pillow or installs them in a local virtual environment.
+3. Drag your own Mad Dog McCree (USA) PC CD ZIP, single-track BIN/CUE, ISO, or extracted CD directory onto **ConvertMovies.cmd**. Alternatively, put `Mad Dog McCree (USA).zip` next to the launcher and double-click it.
+4. Copy the matched ROM, MSU and all 297 numbered PCM tracks from `distribution/` into one game folder. The converter uses your downloaded ROM as a template, with timing data compiled from your disc and the release's synthesized sound effects.
+
+On Linux/macOS, install the same dependencies (see `requirements.txt`) and run this in the extracted converter folder:
+
+```sh
+python3 tools/build_game.py "/path/to/disc.zip" --rom prebuilt/MadDogMcCree.sfc --output distribution
+```
+
+Allow about 1.5 GB of working space. The kit contains no ROM or commercial media. Full original-disc conversion and the native Windows launcher were not rerun for this standalone kit; the extracted converter's actual synthetic MM decoding, encoding and MSU/PCM packaging passed.
+
+## Build the source (developers only)
+
+The following Windows and Linux instructions are for developers rebuilding the complete ROM from source, not first-time players. Local game source builds use the original sound effects from your own disc.
 
 ## Build on Windows
 

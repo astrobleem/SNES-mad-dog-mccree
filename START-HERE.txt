@@ -1,0 +1,26 @@
+MAD DOG MCCREE - MSU-1 CONVERTER
+
+First installation:
+1. Download the separate MadDogMcCree.sfc ROM from the project's GitHub releases
+   (v0.2) and put it in the prebuilt folder beside PUT-ROM-HERE.txt.
+2. Install Python 3.10+ with pip/venv and FFmpeg with MM demuxer and mmvideo
+   decoder on PATH. On Windows you can put ffmpeg.exe beside ConvertMovies.cmd.
+3. Drag your own Mad Dog McCree (USA) PC CD ZIP, single-track BIN or CUE, ISO,
+   or extracted CD directory onto ConvertMovies.cmd. If using the default
+   name Mad Dog McCree (USA).zip, put it beside the launcher and double-click.
+   The launcher uses NumPy and Pillow or installs them in a local venv.
+   It uses the separately downloaded ROM as a template; the original disc
+   supplies scene timing, video, and soundtrack. No WSL or assembler is needed.
+4. Copy all generated game files from distribution/ to one MSU-1 game folder.
+   Keep the resulting ROM, MSU and all 297 numbered PCM tracks together.
+
+Linux/macOS: install Python 3.10+, NumPy, Pillow and FFmpeg, then run:
+  python3 tools/build_game.py "/path/to/disc.zip" --rom prebuilt/MadDogMcCree.sfc --output distribution
+Use a virtual environment if your Python installation requires one.
+Optional verification with the same disc:
+  python3 tools/check_assets.py "/path/to/disc.zip"
+
+Allow about 1.5 GB working space. The converter creates a matched ROM containing
+the scene data for your media. The released ROM uses synthesized sound effects.
+Existing compatible media packs only need the separately downloaded ROM update.
+This kit contains no ROM or commercial game media.
